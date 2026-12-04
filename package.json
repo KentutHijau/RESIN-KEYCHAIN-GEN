@@ -1,0 +1,20 @@
+{
+  "name": "resin-keychain-gen",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --serve"
+  },
+  "dependencies": {
+    "clipper-lib": "6.4.2",
+    "d3-contour": "4.0.3",
+    "earcut": "3.2.4",
+    "fflate": "0.8.3",
+    "simplify-js": "1.2.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

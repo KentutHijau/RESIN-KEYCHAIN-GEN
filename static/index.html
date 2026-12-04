@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keychain Studio</title>
+  <link rel="icon" href="./alpine.png" type="image/png">
+  <link rel="stylesheet" href="./style.css">
+  <script src="./studio.js" type="module"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">◈</span> Keychain Studio</div>
+    <button class="text-button" id="help-open" type="button">Cutter setup</button>
+  </header>
+  <main>
+    <div class="intro">
+      <h1>Design your keychain</h1>
+      <p>Turn one image into a printable backing and a sticker cut file.</p>
+    </div>
+    <div class="studio">
+      <aside class="controls" aria-label="Keychain settings">
+        <section class="control-section">
+          <h2>Artwork</h2>
+          <label class="upload" id="upload-zone">
+            <input id="upload" type="file" accept="image/png,image/jpeg,image/webp">
+            <span class="upload-icon" aria-hidden="true">↑</span>
+            <span><strong id="file-label">Upload an image</strong><small id="file-hint">PNG, JPG or WebP · up to 20 MB</small></span>
+          </label>
+          <div class="field select-field">
+            <label for="mode">Sticker outline</label>
+            <select id="mode">
+              <option value="auto">Automatic</option>
+              <option value="alpha">Use transparency</option>
+              <option value="background">Remove solid background</option>
+              <option value="rectangle">Use full image</option>
+            </select>
+          </div>
+          <div class="field" id="tolerance-row" hidden>
+            <label for="tolerance">Background tolerance</label>
+            <div class="range-row"><input id="tolerance" type="range" min="0" max="100" value="25"><output id="tolerance-value" for="tolerance">25</output></div>
+          </div>
+          <p class="field-note" id="outline-note" aria-live="polite"></p>
+        </section>
+        <section class="control-section">
+          <h2>Dimensions</h2>
+          <div class="number-grid">
+            <div class="field"><label for="width">Sticker width</label><div class="number-field"><input id="width" type="number" min="15" max="150" step="0.5" value="55"><span>mm</span></div></div>
+            <div class="field"><label for="thickness">Backing thickness</label><div class="number-field"><input id="thickness" type="number" min="1" max="12" step="0.1" value="3"><span>mm</span></div></div>
+            <div class="field"><label for="border">Backing border</label><div class="number-field"><input id="border" type="number" min="0" max="8" step="0.1" value="1.5"><span>mm</span></div></div>
+          </div>
+        </section>
+        <section class="control-section">
+          <div class="section-head"><h2>Keyring loop</h2><label class="switch"><input id="loop" type="checkbox" checked aria-label="Add keyring loop"><span></span></label></div>
+          <fieldset id="loop-fields" class="number-grid">
+            <div class="field"><label for="hole">Hole diameter</label><div class="number-field"><input id="hole" type="number" min="2" max="15" step="0.1" value="4.5"><span>mm</span></div></div>
+            <div class="field"><label for="wall">Loop wall</label><div class="number-field"><input id="wall" type="number" min="1.2" max="8" step="0.1" value="2.5"><span>mm</span></div></div>
+            <div class="field wide"><label for="position">Place loop</label><select id="position">
+              <option value="top">Top</option><option value="right">Right</option><option value="bottom">Bottom</option><option value="left">Left</option><option value="custom" disabled>Custom position</option>
+            </select></div>
+          </fieldset>
+        </section>
+      </aside>
+      <section class="workspace" aria-label="Design preview and exports">
+        <div class="preview-panel">
+          <div class="preview-header">
+            <h2>Preview</h2>
+            <div class="tabs" role="group" aria-label="Preview layers">
+              <button data-view="assembly" aria-pressed="true">Assembly</button>
+              <button data-view="sticker" aria-pressed="false">Sticker</button>
+              <button data-view="backing" aria-pressed="false">Backing</button>
+            </div>
+          </div>
+          <div class="stage" id="stage">
+            <svg id="preview" xmlns="http://www.w3.org/2000/svg" aria-label="Keychain design" data-view="assembly" hidden>
+              <path id="backing-shape" fill-rule="evenodd"/>
+              <image id="sticker-image" x="0" y="0" preserveAspectRatio="none"/>
+              <path id="sticker-outline"/>
+              <g id="loop-handle" role="button" tabindex="0" aria-label="Move keyring loop with the arrow keys">
+                <circle class="loop-hit" r="13"/>
+                <circle class="loop-knob" r="8"/>
+                <path class="loop-arrows" d="M -4 0 H 4 M 0 -4 V 4 M -4 0 L -2 -2 M -4 0 L -2 2 M 4 0 L 2 -2 M 4 0 L 2 2 M 0 -4 L -2 -2 M 0 -4 L 2 -2 M 0 4 L -2 2 M 0 4 L 2 2"/>
+              </g>
+            </svg>
+            <div class="empty" id="empty" hidden><p id="empty-label">Upload an image to start your design.</p><button class="secondary" id="sample" type="button">Try the sample</button></div>
+            <div class="stage-label" id="drag-hint" hidden>✣ &nbsp; Drag the loop to any edge</div>
+          </div>
+          <div class="preview-footer">
+            <span><i class="dot sticker-dot"></i> Sticker <strong id="sticker-size">—</strong></span>
+            <span><i class="dot backing-dot"></i> Backing <strong id="backing-size">—</strong></span>
+          </div>
+        </div>
+        <section class="exports">
+          <div>
+            <h2>Export files</h2>
+            <label class="sr-only" for="format">Sticker file format</label>
+            <select id="format">
+              <option value="svg">SVG · Designer Edition or higher</option>
+              <option value="png">PNG · Basic with PNG Auto Trace</option>
+            </select>
+          </div>
+          <div class="export-actions">
+            <button class="secondary" id="download-sticker" type="button" disabled><span aria-hidden="true">↓</span> Sticker <small>.SVG</small></button>
+            <button class="primary" id="download-backing" type="button" disabled><span aria-hidden="true">↓</span> Backing <small>.3MF</small></button>
+          </div>
+        </section>
+        <p class="status" id="status" role="status"></p>
+      </section>
+    </div>
+  </main>
+  <dialog id="help">
+    <form method="dialog"><button class="text-button close" aria-label="Close cutter setup">×</button></form>
+    <h2>Cutter setup</h2>
+    <p><strong>Designer Edition or higher</strong> — Open the SVG. It contains the artwork and a separate red cut path. In Send, enable cutting for the red path and disable cutting for the artwork. Set the red line thickness to 0 pt for printing.</p>
+    <p><strong>Basic Edition</strong> — Choose PNG and enable PNG Auto Trace in Studio’s Import preferences before opening the exported image. Confirm Studio adds one outer cut line in Send.</p>
+    <p>For either format, enable registration marks in Studio for Print &amp; Cut. Check the sticker width against the preview before printing, since import scaling can vary. Use a print scale of 100%.</p>
+  </dialog>
+</body>
+</html>
