@@ -1,10 +1,18 @@
-import {cp, mkdir, writeFile} from "node:fs/promises";
+import {cp, mkdir, readFile, writeFile} from "node:fs/promises";
 import {build, context} from "esbuild";
 
 const directory = process.argv.includes("--pages") ? "docs" : "dist";
 await mkdir(directory, {recursive: true});
 await Promise.all(["index.html", "style.css", "alpine.png"].map((name) => cp("static/" + name, directory + "/" + name)));
 await writeFile(directory + "/.nojekyll", "");
+
+const licensedPackages = ["d3-array", "d3-contour", "earcut", "fflate", "internmap", "simplify-js"];
+const notices = await Promise.all(licensedPackages.map(async (name) => {
+  const license = await readFile(`node_modules/${name}/LICENSE`, "utf8");
+  return `${name}\n\n${license.trim()}`;
+}));
+notices.unshift((await readFile("static/clipper-NOTICES.txt", "utf8")).trim());
+await writeFile(directory + "/THIRD_PARTY_NOTICES.txt", notices.join("\n\n---\n\n") + "\n");
 
 const options = {
   entryPoints: ["static/studio.js"],
