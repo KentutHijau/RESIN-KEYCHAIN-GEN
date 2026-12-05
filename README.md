@@ -33,7 +33,7 @@ Turn on **Resin rim** to print a raised edge around the sticker seat. The defaul
 
 - **Designer Edition or higher:** Open the SVG to load the embedded artwork and pre-drawn outer cut path. In **Send**, enable cutting for the red path and turn cutting off for the artwork. Set the cut path line thickness to 0 pt for printing.
 - **Basic Edition with PNG Auto Trace:** Select PNG in the app, then enable PNG Auto Trace in Studio’s Import preferences. Open the exported transparent PNG and check that Studio created an outer cut line. A Studio version without PNG Auto Trace needs the SVG workflow or a manual trace.
-- **PNG import size:** The PNG export targets 72 DPI so an importer that assumes 72 DPI opens the cut line close to the selected size. The SVG export embeds artwork at a higher resolution and includes the exact cut path.
+- **PNG import size:** Choose **PNG · Silhouette sizing (72 DPI)** to open the cut line close to the selected size on importers that assume 72 DPI. **PNG · High-resolution print** preserves more detail and records the intended physical size in the file. If Studio scales the high-resolution PNG on import, resize the artwork and cut line together, using the cut line width as the reference.
 - **Print & Cut:** Enable registration marks in the Studio document. Confirm the sticker width matches the preview, since import scaling can vary, and print at 100%.
 
 The SVG and 3MF use millimetres. The optional PNG also records its intended physical size in its resolution metadata.

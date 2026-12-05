@@ -160,13 +160,23 @@ function paintSticker(context, artwork, sticker, color) {
   context.drawImage(artwork.canvas, x, y, width, height);
 }
 
-export function stickerImage(artwork, sticker, color) {
-  const pixelsPerMm = Math.max(artwork.canvas.width / sticker.artworkBox.width, 300 / 25.4);
-  const canvas = canvasAt(Math.ceil(sticker.width * pixelsPerMm), Math.ceil(sticker.height * pixelsPerMm));
+function renderSticker(artwork, sticker, color, {margin = 0, silhouetteSizing = false} = {}) {
+  const pixelsPerMm = silhouetteSizing
+    ? 72 / 25.4
+    : Math.max(artwork.canvas.width / sticker.artworkBox.width, 300 / 25.4);
+  const round = silhouetteSizing ? Math.round : Math.ceil;
+  const width = round(sticker.width * pixelsPerMm);
+  const height = round(sticker.height * pixelsPerMm);
+  const canvas = canvasAt(width + 2 * margin, height + 2 * margin);
   const context = canvas.getContext("2d");
-  context.scale(canvas.width / sticker.width, canvas.height / sticker.height);
+  context.translate(margin, margin);
+  context.scale(width / sticker.width, height / sticker.height);
   paintSticker(context, artwork, sticker, color);
-  return canvas.toDataURL("image/png");
+  return canvas;
+}
+
+export function stickerImage(artwork, sticker, color) {
+  return renderSticker(artwork, sticker, color).toDataURL("image/png");
 }
 
 function physicalSizeChunk(x, y) {
@@ -186,18 +196,12 @@ function physicalSizeChunk(x, y) {
   return chunk;
 }
 
-export async function printPng(artwork, sticker, color) {
-  // Studio assumes 72 DPI on some imports. The transparent margin gives Auto Trace
-  // a distinct edge, even when the sticker fills its bounding box.
-  const dpi = 72;
-  const pixelWidth = Math.round(sticker.width * dpi / 25.4);
-  const pixelHeight = Math.round(sticker.height * dpi / 25.4);
-  const pixelsPerMetre = Math.round(dpi / 0.0254);
-  const padded = canvasAt(pixelWidth + 4, pixelHeight + 4);
-  const context = padded.getContext("2d");
-  context.translate(2, 2);
-  context.scale(pixelWidth / sticker.width, pixelHeight / sticker.height);
-  paintSticker(context, artwork, sticker, color);
+export async function printPng(artwork, sticker, color, {silhouetteSizing}) {
+  // The transparent margin gives Auto Trace a distinct edge on every side.
+  const margin = 2;
+  const padded = renderSticker(artwork, sticker, color, {margin, silhouetteSizing});
+  const pixelsPerMetreX = Math.round(silhouetteSizing ? 72 / 0.0254 : (padded.width - 2 * margin) * 1000 / sticker.width);
+  const pixelsPerMetreY = Math.round(silhouetteSizing ? 72 / 0.0254 : (padded.height - 2 * margin) * 1000 / sticker.height);
   const blob = await new Promise((resolve) => padded.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("The browser could not export this image as PNG.");
   const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -208,7 +212,7 @@ export async function printPng(artwork, sticker, color) {
     const end = i + data.getUint32(i) + 12;
     if (type !== 0x70485973) parts.push(bytes.subarray(i, end));
     if (type === 0x49484452) {
-      parts.push(physicalSizeChunk(pixelsPerMetre, pixelsPerMetre));
+      parts.push(physicalSizeChunk(pixelsPerMetreX, pixelsPerMetreY));
     }
     i = end;
   }

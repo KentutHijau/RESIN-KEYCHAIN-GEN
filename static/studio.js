@@ -284,8 +284,9 @@ async function exportFile(kind) {
     } else if (format.value === "svg") {
       download(stickerSvg(project), stem + "-sticker.svg");
     } else {
-      const blob = await printPng(project.artwork, project.result.sticker, project.settings.color);
-      download(blob, stem + "-sticker-72dpi.png");
+      const silhouetteSizing = format.value === "png-72";
+      const blob = await printPng(project.artwork, project.result.sticker, project.settings.color, {silhouetteSizing});
+      download(blob, stem + (silhouetteSizing ? "-sticker-72dpi.png" : "-sticker.png"));
     }
   } catch (error) {
     status.textContent = error.message;
