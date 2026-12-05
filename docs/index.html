@@ -55,6 +55,15 @@
           </div>
         </section>
         <section class="control-section">
+          <div class="section-head"><h2>Resin rim</h2><label class="switch"><input id="resin-rim" type="checkbox" aria-label="Add resin rim" aria-controls="rim-fields"><span></span></label></div>
+          <fieldset id="rim-fields" class="number-grid" disabled hidden>
+            <div class="field"><label for="rim-height">Rim height</label><div class="number-field"><input id="rim-height" type="number" min="0.2" max="2" step="0.2" value="0.4"><span>mm</span></div></div>
+            <div class="field"><label for="rim-width">Rim width</label><div class="number-field"><input id="rim-width" type="number" min="0.8" max="3" step="0.1" value="1"><span>mm</span></div></div>
+            <div class="field wide"><label for="rim-clearance">Sticker clearance per side</label><div class="number-field"><input id="rim-clearance" type="number" min="0" max="1" step="0.05" value="0.25"><span>mm</span></div></div>
+            <p class="field-note wide" id="rim-note">Height is measured from the sticker seat.</p>
+          </fieldset>
+        </section>
+        <section class="control-section">
           <div class="section-head"><h2>Keyring loop</h2><label class="switch"><input id="loop" type="checkbox" checked aria-label="Add keyring loop"><span></span></label></div>
           <fieldset id="loop-fields" class="number-grid">
             <div class="field"><label for="hole">Hole diameter</label><div class="number-field"><input id="hole" type="number" min="2" max="15" step="0.1" value="4.5"><span>mm</span></div></div>
@@ -78,6 +87,7 @@
           <div class="stage" id="stage">
             <svg id="preview" xmlns="http://www.w3.org/2000/svg" aria-label="Keychain design" data-view="assembly" hidden>
               <path id="backing-shape" fill-rule="evenodd"/>
+              <path id="rim-shape" fill-rule="evenodd" hidden/>
               <defs><clipPath id="sticker-clip"><path id="sticker-clip-shape"/></clipPath></defs>
               <path id="sticker-outline"/>
               <image id="sticker-image" preserveAspectRatio="none" clip-path="url(#sticker-clip)"/>

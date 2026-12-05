@@ -27,6 +27,8 @@ Open `http://localhost:3000`. Run `npm run build` to generate the deployable sit
 2. Set the sticker border width and colour. The border widens each artwork region and adds short bridges where needed to make one outer cut. Sticker width measures the finished cut, including its border. Set the backing thickness and border separately. Drag the loop around the preview or pick an edge.
 3. Download one sticker file and one 3MF. Open the 3MF in your slicer and print the backing flat. Cut and apply the sticker to the smooth face before adding the resin by hand.
 
+Turn on **Resin rim** to print a raised edge around the sticker seat. The defaults are **0.4 mm high**, **1.0 mm wide**, and **0.25 mm clearance per side** around the sticker. The app widens the backing border as needed to support the rim. The backing thickness is measured to the seat, and the preview reports the overall height including the rim. At a 0.2 mm print layer height, the default rim adds two layers.
+
 ### Silhouette Studio
 
 - **Designer Edition or higher:** Open the SVG to load the embedded artwork and pre-drawn outer cut path. In **Send**, enable cutting for the red path and turn cutting off for the artwork. Set the cut path line thickness to 0 pt for printing.

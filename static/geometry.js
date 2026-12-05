@@ -172,7 +172,24 @@ export function design(sticker, settings) {
   const hole = settings.hole / 2;
   const solid = toClipper(sticker.ring);
   const {height} = sticker;
-  const base = border ? outerPath(offset(solid, border, EndType.etClosedPolygon)) : solid;
+  const expand = (ring, distance) => distance
+    ? outerPath(offset(ring, distance, EndType.etClosedPolygon))
+    : ring;
+  const rim = settings.rim;
+  let base;
+  let rimRings = [];
+  let backingBorder = border;
+  if (rim) {
+    const inner = expand(solid, rim.clearance);
+    const outer = expand(inner, rim.width);
+    // Keep a small ledge outside the rim so it sits fully on the backing.
+    const ledge = Math.max(0.1, border - rim.clearance - rim.width);
+    backingBorder = rim.clearance + rim.width + ledge;
+    base = expand(outer, ledge);
+    rimRings = [outer, inner].map(fromClipper);
+  } else {
+    base = expand(solid, border);
+  }
   let rings = [base];
   let center = null;
   if (loop) {
@@ -191,6 +208,8 @@ export function design(sticker, settings) {
     sticker,
     backing: pathData(meshRings),
     rings: meshRings,
+    rim: rim ? {height: rim.height, rings: rimRings, path: pathData(rimRings)} : null,
+    backingBorder,
     center,
     width,
     height,
@@ -211,38 +230,68 @@ const RELATIONSHIPS = `<?xml version="1.0" encoding="UTF-8"?>
 
 export function backingFile(result) {
   const [left, , , bottom] = result.bounds;
-  // Flip the image Y axis, then reverse each ring to preserve its winding.
-  const rings = result.rings.map((ring) => ring.map(([x, y]) => [x - left + 5, bottom - y + 5]).reverse());
-  const points = rings.flat();
-  const holes = [];
-  let offset = rings[0].length;
-  for (const ring of rings.slice(1)) {
-    holes.push(offset);
-    offset += ring.length;
-  }
-  const cap = earcut(points.flat(), holes);
-  const count = points.length;
+  // Use integer micrometres for consistent vertices and winding across each step.
+  const prepare = (ring) => ring.map(([x, y]) => [
+    Math.round((x - left + 5) * UNITS),
+    Math.round((bottom - y + 5) * UNITS),
+  ]).reverse();
+  const rings = result.rings.map(prepare);
+  const baseTop = Math.round(result.thickness * UNITS);
   const faces = [];
-  for (let i = 0; i < cap.length; i += 3) {
-    const a = cap[i];
-    let b = cap[i + 1];
-    let c = cap[i + 2];
-    const [ax, ay] = points[a];
-    const [bx, by] = points[b];
-    const [cx, cy] = points[c];
-    const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-    if (area < 0) [b, c] = [c, b];
-    if (area === 0) continue;
-    faces.push([a, c, b], [a + count, b + count, c + count]);
-  }
-  let start = 0;
-  for (const ring of rings) {
-    for (let i = 0; i < ring.length; i++) {
-      const a = start + i;
-      const b = start + (i + 1) % ring.length;
-      faces.push([a, b, b + count], [a, b + count, a + count]);
+  const points = [];
+  const indices = new Map();
+  function vertex([x, y], z) {
+    const key = `${x},${y},${z}`;
+    if (!indices.has(key)) {
+      indices.set(key, points.length);
+      points.push([x, y, z]);
     }
-    start += ring.length;
+    return indices.get(key);
+  }
+
+  function cap(outlines, z, upward = true) {
+    const flat = [];
+    const holes = [];
+    for (const ring of outlines) {
+      if (flat.length) holes.push(flat.length);
+      for (const point of ring) flat.push(point);
+    }
+    const triangles = earcut(flat.flat(), holes);
+    for (let i = 0; i < triangles.length; i += 3) {
+      const [a, b, c] = triangles.slice(i, i + 3).map((index) => flat[index]);
+      const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      if (!area) continue;
+      const triangle = (area > 0) === upward ? [a, b, c] : [a, c, b];
+      faces.push(triangle.map((point) => vertex(point, z)));
+    }
+  }
+
+  function walls(outlines, low, high) {
+    for (const ring of outlines) {
+      for (const [i, point] of ring.entries()) {
+        const next = ring[(i + 1) % ring.length];
+        const a = vertex(point, low);
+        const b = vertex(next, low);
+        const c = vertex(next, high);
+        const d = vertex(point, high);
+        faces.push([a, b, c], [a, c, d]);
+      }
+    }
+  }
+
+  cap(rings, 0, false);
+  walls(rings, 0, baseTop);
+  if (result.rim) {
+    const [outer, inner] = result.rim.rings.map(prepare);
+    const rimTop = baseTop + Math.round(result.rim.height * UNITS);
+    const raisedRings = [outer, inner.slice().reverse()];
+    // The seat and the outside ledge share a height but meet opposite rim walls.
+    cap([inner], baseTop);
+    cap([...rings, outer.slice().reverse()], baseTop);
+    walls(raisedRings, baseTop, rimTop);
+    cap(raisedRings, rimTop);
+  } else {
+    cap(rings, baseTop);
   }
 
   const boundary = new Set();
@@ -254,11 +303,11 @@ export function backingFile(result) {
       boundary.add(edge);
     }
   }
-  if (!cap.length || boundary.size) throw new Error("This outline could not produce a closed mesh. Try adding a backing border.");
+  if (!faces.length || boundary.size) throw new Error("This outline could not produce a closed mesh. Try adding a backing border.");
 
-  const vertices = [0, result.thickness].flatMap((z) => points.map(([x, y]) =>
-    `<vertex x="${x.toFixed(3)}" y="${y.toFixed(3)}" z="${z}"/>`
-  )).join("");
+  const vertices = points.map(([x, y, z]) =>
+    `<vertex x="${x / UNITS}" y="${y / UNITS}" z="${z / UNITS}"/>`
+  ).join("");
   const triangles = faces.map(([a, b, c]) => `<triangle v1="${a}" v2="${b}" v3="${c}"/>`).join("");
   const model = `<?xml version="1.0" encoding="UTF-8"?>
 <model unit="millimeter" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">

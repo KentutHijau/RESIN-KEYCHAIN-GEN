@@ -6,6 +6,7 @@ const svg = byId("preview");
 const handle = byId("loop-handle");
 const mode = byId("mode");
 const loop = byId("loop");
+const resinRim = byId("resin-rim");
 const position = byId("position");
 const format = byId("format");
 const upload = byId("upload");
@@ -13,7 +14,7 @@ const zone = byId("upload-zone");
 const status = byId("status");
 const backingButton = byId("download-backing");
 const stickerButton = byId("download-sticker");
-const dimensions = ["width", "thickness", "border", "sticker-border", "hole", "wall"];
+const dimensions = ["width", "thickness", "border", "sticker-border", "hole", "wall", "rim-height", "rim-width", "rim-clearance"];
 const formatMm = new Intl.NumberFormat(undefined, {maximumFractionDigits: 1});
 
 let source;
@@ -103,6 +104,13 @@ function getSettings() {
       settings[name] = value;
     }
   }
+  if (resinRim.checked) {
+    settings.rim = {
+      height: settings["rim-height"],
+      width: settings["rim-width"],
+      clearance: settings["rim-clearance"],
+    };
+  }
   return settings;
 }
 
@@ -148,11 +156,11 @@ function updateView() {
 }
 
 function render(result) {
-  const {width, height, sticker, backing, center, bounds, thickness} = result;
+  const {width, height, sticker, backing, center, bounds, thickness, rim, backingBorder} = result;
   const [x1, y1, x2, y2] = bounds;
   const {border, hole, wall} = ready.settings;
   const padding = Math.max(6, Math.max(width, height) * 0.08);
-  const edge = loop.checked ? border + hole + wall + 0.5 : border;
+  const edge = loop.checked ? backingBorder + hole + wall + 0.5 : backingBorder;
   // Keep the camera stable while the tab moves around the outline.
   const margin = Math.max(edge, -x1, -y1, x2 - width, y2 - height) + padding;
   if (!drag) svg.setAttribute("viewBox", [-margin, -margin, width + margin * 2, height + margin * 2].join(" "));
@@ -164,6 +172,12 @@ function render(result) {
   stickerOutline.setAttribute("d", sticker.path);
   stickerOutline.setAttribute("fill", ready.settings.color);
   byId("backing-shape").setAttribute("d", backing);
+  const rimShape = byId("rim-shape");
+  rimShape.toggleAttribute("hidden", !rim);
+  rimShape.setAttribute("d", rim?.path ?? "");
+  byId("rim-note").textContent = backingBorder - border > 0.0001
+    ? `Backing border widened to ${Number(backingBorder.toFixed(2))} mm to support the rim.`
+    : "Height is measured from the sticker seat.";
   svg.removeAttribute("hidden");
   byId("empty").hidden = true;
   handle.toggleAttribute("hidden", !center);
@@ -173,7 +187,7 @@ function render(result) {
   }
   const mm = (value) => formatMm.format(value);
   byId("sticker-size").textContent = `${mm(width)} × ${mm(height)} mm`;
-  byId("backing-size").textContent = `${mm(x2 - x1)} × ${mm(y2 - y1)} × ${mm(thickness)} mm`;
+  byId("backing-size").textContent = `${mm(x2 - x1)} × ${mm(y2 - y1)} × ${mm(thickness + (rim?.height ?? 0))} mm`;
   updateView();
 }
 
@@ -315,6 +329,12 @@ byId("tolerance").addEventListener("input", (event) => {
 });
 for (const name of dimensions) byId(name).addEventListener("input", () => scheduleDesign());
 byId("sticker-color").addEventListener("input", () => scheduleDesign());
+function toggleRim() {
+  const fields = byId("rim-fields");
+  fields.disabled = fields.hidden = !resinRim.checked;
+  scheduleDesign(0);
+}
+resinRim.addEventListener("change", toggleRim);
 position.addEventListener("change", () => {
   customTarget = undefined;
   scheduleDesign(0);
@@ -340,4 +360,5 @@ byId("sample").addEventListener("click", () => {
   sample();
 });
 markEmpty("Loading the sample…");
+toggleRim();
 sample();
