@@ -264,8 +264,9 @@ async function exportFile(kind) {
     } else if (format.value === "svg") {
       download(stickerSvg(project), stem + "-sticker.svg");
     } else {
-      const blob = await printPng(project.artwork, project.result);
-      download(blob, stem + "-sticker.png");
+      const silhouetteSizing = format.value === "png-72";
+      const blob = await printPng(project.artwork, project.result, silhouetteSizing ? 72 : undefined);
+      download(blob, stem + (silhouetteSizing ? "-sticker-72dpi.png" : "-sticker.png"));
     }
   } catch (error) {
     status.textContent = error.message;
@@ -323,7 +324,7 @@ document.querySelectorAll(".tabs button").forEach((button) => button.addEventLis
   updateView();
 }));
 format.addEventListener("change", () => {
-  stickerButton.querySelector("small").textContent = "." + format.value.toUpperCase();
+  stickerButton.querySelector("small").textContent = format.value === "svg" ? ".SVG" : ".PNG";
 });
 backingButton.addEventListener("click", () => exportFile("backing"));
 stickerButton.addEventListener("click", () => exportFile("sticker"));

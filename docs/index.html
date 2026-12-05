@@ -96,7 +96,8 @@
             <label class="sr-only" for="format">Sticker file format</label>
             <select id="format">
               <option value="svg">SVG · Designer Edition or higher</option>
-              <option value="png">PNG · Basic with PNG Auto Trace</option>
+              <option value="png">PNG · High-resolution print</option>
+              <option value="png-72">PNG · Silhouette sizing (72 DPI)</option>
             </select>
           </div>
           <div class="export-actions">
@@ -113,7 +114,8 @@
     <h2>Cutter setup</h2>
     <p><strong>Designer Edition or higher</strong> — Open the SVG. It contains the artwork and a separate red cut path. In Send, enable cutting for the red path and disable cutting for the artwork. Set the red line thickness to 0 pt for printing.</p>
     <p><strong>Basic Edition</strong> — Choose PNG and enable PNG Auto Trace in Studio’s Import preferences before opening the exported image. Confirm Studio adds one outer cut line in Send.</p>
-    <p>For either format, enable registration marks in Studio for Print &amp; Cut. Check the sticker width against the preview before printing, since import scaling can vary. Use a print scale of 100%.</p>
+    <p>If Studio opens the PNG too large, try <strong>Silhouette sizing (72 DPI)</strong> and check the cut line against the sticker width in the preview. For sharper printing, use the high-resolution PNG. In Studio, measure the cut line and resize it together with the artwork using Transform → Scale with the aspect ratio locked.</p>
+    <p>Enable registration marks for Print &amp; Cut and print at 100%.</p>
   </dialog>
 </body>
 </html>

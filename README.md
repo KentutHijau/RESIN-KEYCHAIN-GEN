@@ -31,6 +31,7 @@ Open `http://localhost:3000`. Run `npm run build` to generate the deployable sit
 
 - **Designer Edition or higher:** Open the SVG to load the embedded artwork and pre-drawn outer cut path. In **Send**, enable cutting for the red path and turn cutting off for the artwork. Set the cut path line thickness to 0 pt for printing.
 - **Basic Edition with PNG Auto Trace:** Select PNG in the app, then enable PNG Auto Trace in Studio’s Import preferences. Open the exported transparent PNG and check that Studio created an outer cut line. A Studio version without PNG Auto Trace needs the SVG workflow or a manual trace.
+- **PNG import size:** Try **PNG · Silhouette sizing (72 DPI)** if Studio enlarges the PNG on import. It uses fewer pixels so an importer that assumes 72 DPI opens the cut line close to the selected size. For sharper printing, export the high-resolution PNG, measure the cut line in Studio, then scale the artwork and cut line together by the desired width divided by the imported cut line width.
 - **Print & Cut:** Enable registration marks in the Studio document. Confirm the sticker width matches the preview, since import scaling can vary, and print at 100%.
 
 The SVG and 3MF use millimetres. The optional PNG also records its intended physical size in its resolution metadata.

@@ -161,11 +161,18 @@ function physicalSizeChunk(x, y) {
   return chunk;
 }
 
-export async function printPng(artwork, {width, height}) {
+export async function printPng(artwork, {width, height}, dpi) {
   // The transparent margin gives PNG Auto Trace a distinct edge on all sides.
   const {canvas} = artwork;
-  const padded = canvasAt(canvas.width + 4, canvas.height + 4);
-  padded.getContext("2d").drawImage(canvas, 2, 2);
+  // Some importers assume a fixed DPI even when the PNG specifies a different one.
+  const pixelWidth = dpi ? Math.round(width * dpi / 25.4) : canvas.width;
+  const pixelHeight = dpi ? Math.round(height * dpi / 25.4) : canvas.height;
+  const pixelsPerMetreX = Math.round(dpi ? dpi / 0.0254 : pixelWidth * 1000 / width);
+  const pixelsPerMetreY = Math.round(dpi ? dpi / 0.0254 : pixelHeight * 1000 / height);
+  const padded = canvasAt(pixelWidth + 4, pixelHeight + 4);
+  const context = padded.getContext("2d");
+  context.imageSmoothingQuality = "high";
+  context.drawImage(canvas, 2, 2, pixelWidth, pixelHeight);
   const blob = await new Promise((resolve) => padded.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("The browser could not export this image as PNG.");
   const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -176,7 +183,7 @@ export async function printPng(artwork, {width, height}) {
     const end = i + data.getUint32(i) + 12;
     if (type !== 0x70485973) parts.push(bytes.subarray(i, end));
     if (type === 0x49484452) {
-      parts.push(physicalSizeChunk(Math.round(canvas.width * 1000 / width), Math.round(canvas.height * 1000 / height)));
+      parts.push(physicalSizeChunk(pixelsPerMetreX, pixelsPerMetreY));
     }
     i = end;
   }
