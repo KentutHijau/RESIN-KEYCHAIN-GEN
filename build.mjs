@@ -6,7 +6,7 @@ await mkdir(directory, {recursive: true});
 await Promise.all(["index.html", "style.css", "alpine.png"].map((name) => cp("static/" + name, directory + "/" + name)));
 await writeFile(directory + "/.nojekyll", "");
 
-const licensedPackages = ["d3-array", "d3-contour", "earcut", "fflate", "internmap", "simplify-js"];
+const licensedPackages = ["d3-array", "d3-contour", "d3-delaunay", "delaunator", "earcut", "fflate", "internmap", "robust-predicates", "simplify-js"];
 const notices = await Promise.all(licensedPackages.map(async (name) => {
   const license = await readFile(`node_modules/${name}/LICENSE`, "utf8");
   return `${name}\n\n${license.trim()}`;

@@ -70,18 +70,16 @@ function area(ring) {
 
 function trace(mask, width, height) {
   const [shape] = contours().size([width, height]).thresholds([0.5])(mask);
-  const parts = shape.coordinates.map(([outer]) => ({outer, area: area(outer)}));
-  parts.sort((a, b) => b.area - a.area);
-  if (parts.length === 0 || parts[0].area < 4) {
+  if (!shape.coordinates.length) {
     throw new Error("No usable sticker outline found. Try a different outline method.");
   }
-  const points = parts[0].outer.map(([x, y]) => ({x, y}));
   const tolerance = Math.max(0.65, Math.max(width, height) / 1600);
-  let outline = simplify(points, tolerance, true).slice(0, -1).map(({x, y}) => [x, y]);
-  if (outline.length < 3 || area([...outline, outline[0]]) < 4) {
-    outline = points.slice(0, -1).map(({x, y}) => [x, y]);
-  }
-  return {outline, discarded: (parts[1]?.area ?? 0) >= 4};
+  return shape.coordinates.map(([outer]) => {
+    const points = outer.map(([x, y]) => ({x, y}));
+    const outline = simplify(points, tolerance, true).slice(0, -1).map(({x, y}) => [x, y]);
+    // Keep small islands even when simplification would collapse them.
+    return outline.length >= 3 && area([...outline, outline[0]]) > 0 ? outline : outer.slice(0, -1);
+  });
 }
 
 export async function extractArtwork(blob, mode, tolerance) {
@@ -109,39 +107,66 @@ export async function extractArtwork(blob, mode, tolerance) {
   const ctx = source.getContext("2d", {willReadFrequently: true});
   ctx.drawImage(image, 0, 0, width, height);
   image.close();
-  const pixels = ctx.getImageData(0, 0, width, height).data;
+  const imageData = ctx.getImageData(0, 0, width, height);
+  const pixels = imageData.data;
   if (mode === "auto") {
     mode = pixels.some((value, i) => i % 4 === 3 && value < 128) ? "alpha" : "rectangle";
   }
-  const result = mode === "rectangle"
-    ? {outline: [[0, 0], [width, 0], [width, height], [0, height]], discarded: false}
-    : trace(foreground(pixels, width, height, mode, tolerance), width, height);
+  let outlines = [[[0, 0], [width, 0], [width, height], [0, height]]];
+  if (mode !== "rectangle") {
+    const mask = foreground(pixels, width, height, mode, tolerance);
+    outlines = trace(mask, width, height);
+    if (mode === "background") {
+      for (let i = 0; i < mask.length; i++) {
+        if (!mask[i]) pixels[i * 4 + 3] = 0;
+      }
+      ctx.putImageData(imageData, 0, 0);
+    }
+  }
 
   let left = width;
   let top = height;
   let right = 0;
   let bottom = 0;
-  for (const [x, y] of result.outline) {
-    left = Math.min(left, x);
-    top = Math.min(top, y);
-    right = Math.max(right, x);
-    bottom = Math.max(bottom, y);
+  for (const ring of outlines) {
+    for (const [x, y] of ring) {
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = Math.max(bottom, y);
+    }
   }
-  const stickerWidth = right - left;
-  const stickerHeight = bottom - top;
-  const canvas = canvasAt(Math.ceil(stickerWidth), Math.ceil(stickerHeight));
-  const art = canvas.getContext("2d");
-  const outline = result.outline.map(([x, y]) => [x - left, y - top]);
-  art.scale(canvas.width / stickerWidth, canvas.height / stickerHeight);
-  art.beginPath();
-  art.moveTo(...outline[0]);
-  for (const [x, y] of outline.slice(1)) art.lineTo(x, y);
-  art.closePath();
-  art.clip();
-  art.fillStyle = "white";
-  art.fillRect(0, 0, stickerWidth, stickerHeight);
-  art.drawImage(source, -left, -top);
-  return {outline, canvas, url: canvas.toDataURL("image/png"), mode, discarded: result.discarded};
+  const artworkWidth = right - left;
+  const artworkHeight = bottom - top;
+  const canvas = canvasAt(Math.ceil(artworkWidth), Math.ceil(artworkHeight));
+  canvas.getContext("2d").drawImage(source,
+    left, top, artworkWidth, artworkHeight, 0, 0, canvas.width, canvas.height);
+  return {
+    outlines: outlines.map((ring) => ring.map(([x, y]) => [x - left, y - top])),
+    width: artworkWidth,
+    height: artworkHeight,
+    canvas,
+    url: canvas.toDataURL("image/png"),
+    mode,
+  };
+}
+
+function paintSticker(context, artwork, sticker, color) {
+  context.clip(new Path2D(sticker.path));
+  context.fillStyle = color;
+  context.fillRect(0, 0, sticker.width, sticker.height);
+  const {x, y, width, height} = sticker.artworkBox;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(artwork.canvas, x, y, width, height);
+}
+
+export function stickerImage(artwork, sticker, color) {
+  const pixelsPerMm = Math.max(artwork.canvas.width / sticker.artworkBox.width, 300 / 25.4);
+  const canvas = canvasAt(Math.ceil(sticker.width * pixelsPerMm), Math.ceil(sticker.height * pixelsPerMm));
+  const context = canvas.getContext("2d");
+  context.scale(canvas.width / sticker.width, canvas.height / sticker.height);
+  paintSticker(context, artwork, sticker, color);
+  return canvas.toDataURL("image/png");
 }
 
 function physicalSizeChunk(x, y) {
@@ -161,18 +186,18 @@ function physicalSizeChunk(x, y) {
   return chunk;
 }
 
-export async function printPng(artwork, {width, height}, dpi) {
-  // The transparent margin gives PNG Auto Trace a distinct edge on all sides.
-  const {canvas} = artwork;
-  // Some importers assume a fixed DPI even when the PNG specifies a different one.
-  const pixelWidth = dpi ? Math.round(width * dpi / 25.4) : canvas.width;
-  const pixelHeight = dpi ? Math.round(height * dpi / 25.4) : canvas.height;
-  const pixelsPerMetreX = Math.round(dpi ? dpi / 0.0254 : pixelWidth * 1000 / width);
-  const pixelsPerMetreY = Math.round(dpi ? dpi / 0.0254 : pixelHeight * 1000 / height);
+export async function printPng(artwork, sticker, color) {
+  // Studio assumes 72 DPI on some imports. The transparent margin gives Auto Trace
+  // a distinct edge, even when the sticker fills its bounding box.
+  const dpi = 72;
+  const pixelWidth = Math.round(sticker.width * dpi / 25.4);
+  const pixelHeight = Math.round(sticker.height * dpi / 25.4);
+  const pixelsPerMetre = Math.round(dpi / 0.0254);
   const padded = canvasAt(pixelWidth + 4, pixelHeight + 4);
   const context = padded.getContext("2d");
-  context.imageSmoothingQuality = "high";
-  context.drawImage(canvas, 2, 2, pixelWidth, pixelHeight);
+  context.translate(2, 2);
+  context.scale(pixelWidth / sticker.width, pixelHeight / sticker.height);
+  paintSticker(context, artwork, sticker, color);
   const blob = await new Promise((resolve) => padded.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("The browser could not export this image as PNG.");
   const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -183,7 +208,7 @@ export async function printPng(artwork, {width, height}, dpi) {
     const end = i + data.getUint32(i) + 12;
     if (type !== 0x70485973) parts.push(bytes.subarray(i, end));
     if (type === 0x49484452) {
-      parts.push(physicalSizeChunk(pixelsPerMetreX, pixelsPerMetreY));
+      parts.push(physicalSizeChunk(pixelsPerMetre, pixelsPerMetre));
     }
     i = end;
   }

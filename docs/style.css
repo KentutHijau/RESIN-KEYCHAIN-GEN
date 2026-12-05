@@ -69,6 +69,8 @@ select { padding: 6px 8px; font-size: .79rem; }
 .number-field input { background: transparent; border: 0; border-radius: 6px; width: 100%; min-width: 0; color: inherit; padding: 7px; font-size: .85rem; }
 .number-field span { font-size: .7rem; color: var(--muted); }
 .number-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 10px; }
+.sticker-border-controls { margin-top: 12px; }
+.color-field { width: 100%; height: 36px; padding: 4px; background: #fbfcf7; border: 1px solid #dfe4d7; border-radius: 7px; cursor: pointer; }
 .wide { grid-column: 1 / -1; }
 fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 fieldset:disabled { opacity: .5; }
@@ -105,7 +107,6 @@ fieldset:disabled { opacity: .5; }
 #preview { width: 100%; height: 100%; min-width: 0; min-height: 0; touch-action: pan-y; }
 #preview.dragging { cursor: grabbing; }
 #backing-shape { fill: #29372f; stroke: #1d2822; stroke-width: 1px; vector-effect: non-scaling-stroke; filter: drop-shadow(0 5px 4px #23302945); }
-#sticker-outline { fill: none; stroke: #305139; stroke-width: 1.1px; vector-effect: non-scaling-stroke; }
 #preview[data-view=sticker] #backing-shape, #preview[data-view=sticker] #loop-handle { display: none; }
 #preview[data-view=backing] #sticker-image, #preview[data-view=backing] #sticker-outline { display: none; }
 #loop-handle { cursor: grab; touch-action: none; }

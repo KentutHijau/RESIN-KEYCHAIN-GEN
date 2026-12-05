@@ -1,4 +1,5 @@
 import ClipperLib from "clipper-lib";
+import {Delaunay} from "d3-delaunay";
 import earcut from "earcut";
 import {strToU8, zipSync} from "fflate";
 
@@ -84,18 +85,93 @@ function bounds(ring) {
   ], [Infinity, Infinity, -Infinity, -Infinity]);
 }
 
-export function design(outline, settings) {
+function joinStickerRegions(regions, radius) {
+  const points = [];
+  const owners = [];
+  for (const [owner, region] of regions.entries()) {
+    const ring = fromClipper(region);
+    for (const [i, [x, y]] of ring.entries()) {
+      const [nx, ny] = ring[(i + 1) % ring.length];
+      const dx = nx - x;
+      const dy = ny - y;
+      // Sample long edges too, so a bridge can land on the side of a shape.
+      const samples = Math.ceil(Math.hypot(dx, dy) / 1.5);
+      for (let j = 0; j < samples; j++) {
+        points.push([x + dx * j / samples, y + dy * j / samples]);
+        owners.push(owner);
+      }
+    }
+  }
+  const triangulation = Delaunay.from(points);
+  const edges = [];
+  for (const [a, [x, y]] of points.entries()) {
+    for (const b of triangulation.neighbors(a)) {
+      if (b <= a || owners[a] === owners[b]) continue;
+      const [bx, by] = points[b];
+      edges.push({a, b, distanceSquared: (bx - x) ** 2 + (by - y) ** 2});
+    }
+  }
+  edges.sort((a, b) => a.distanceSquared - b.distanceSquared);
+
+  // Use only the shortest connections needed to join the regions.
+  const parents = regions.map((_, i) => i);
+  function root(i) {
+    while (i !== parents[i]) {
+      parents[i] = parents[parents[i]];
+      i = parents[i];
+    }
+    return i;
+  }
+  const bridges = [];
+  for (const {a, b} of edges) {
+    const start = root(owners[a]);
+    const end = root(owners[b]);
+    if (start === end) continue;
+    parents[end] = start;
+    bridges.push(...offset(toClipper([points[a], points[b]]), radius, EndType.etOpenRound));
+  }
+  return combine(regions, bridges, ClipType.ctUnion).filter(Clipper.Orientation);
+}
+
+export function designSticker(artwork, width, border) {
+  const scale = (width - 2 * border) / artwork.width;
+  const regions = artwork.outlines.flatMap((ring) => {
+    const path = toClipper(ring.map(([x, y]) => [x * scale, y * scale]));
+    if (!Clipper.Orientation(path)) path.reverse();
+    return Clipper.SimplifyPolygon(path, PolyFillType.pftNonZero).filter(Clipper.Orientation);
+  });
+  const expanded = border
+    ? regions.flatMap((path) => offset(path, border, EndType.etClosedPolygon))
+    : regions;
+  let outlines = combine(expanded, [], ClipType.ctUnion).filter(Clipper.Orientation);
+  // Keep the neck of each bridge wide enough to survive 72 DPI PNG Auto Trace.
+  if (outlines.length > 1) outlines = joinStickerRegions(outlines, Math.max(0.75, border));
+  if (outlines.length !== 1) throw new Error("Could not connect the sticker outline. Try adjusting the sticker border.");
+  const outline = fromClipper(outlines[0]);
+  const [left, top, right, bottom] = bounds(outline);
+  const correction = width / (right - left);
+  const height = (bottom - top) * correction;
+  if (height < 2 || height > 250) throw new Error("Adjust the sticker width so the height is between 2 and 250 mm.");
+  const ring = outline.map(([x, y]) => [(x - left) * correction, (y - top) * correction]);
+  return {
+    width,
+    height,
+    path: pathData([ring]),
+    ring,
+    artworkBox: {
+      x: -left * correction,
+      y: -top * correction,
+      width: artwork.width * scale * correction,
+      height: artwork.height * scale * correction,
+    },
+  };
+}
+
+export function design(sticker, settings) {
   const {width, thickness, border, loop, wall} = settings;
   const hole = settings.hole / 2;
-  const [, , sourceWidth, sourceHeight] = bounds(outline);
-  const scale = width / sourceWidth;
-  const height = sourceHeight * scale;
-  if (height < 2 || height > 250) throw new Error("Adjust the sticker width so the height is between 2 and 250 mm.");
-  const sticker = outline.map(([x, y]) => [x * scale, y * scale]);
-  const stickerPath = toClipper(sticker);
-  if (!Clipper.Orientation(stickerPath)) stickerPath.reverse();
-  const simple = Clipper.SimplifyPolygon(stickerPath, PolyFillType.pftNonZero);
-  const solid = outerPath(simple);
+  const solid = toClipper(sticker.ring);
+  const {height} = sticker;
   const base = border ? outerPath(offset(solid, border, EndType.etClosedPolygon)) : solid;
   let rings = [base];
   let center = null;
@@ -112,7 +188,7 @@ export function design(outline, settings) {
   }
   const meshRings = rings.map(fromClipper);
   return {
-    sticker: pathData([sticker]),
+    sticker,
     backing: pathData(meshRings),
     rings: meshRings,
     center,

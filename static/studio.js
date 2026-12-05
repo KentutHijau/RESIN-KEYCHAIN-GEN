@@ -1,5 +1,5 @@
-import {extractArtwork, printPng} from "./artwork.js";
-import {backingFile, design} from "./geometry.js";
+import {extractArtwork, printPng, stickerImage} from "./artwork.js";
+import {backingFile, design, designSticker} from "./geometry.js";
 
 const byId = (id) => document.getElementById(id);
 const svg = byId("preview");
@@ -13,11 +13,12 @@ const zone = byId("upload-zone");
 const status = byId("status");
 const backingButton = byId("download-backing");
 const stickerButton = byId("download-sticker");
-const dimensions = ["width", "thickness", "border", "hole", "wall"];
+const dimensions = ["width", "thickness", "border", "sticker-border", "hole", "wall"];
 const formatMm = new Intl.NumberFormat(undefined, {maximumFractionDigits: 1});
 
 let source;
 let artwork;
+let stickerCache;
 let ready;
 let view = "assembly";
 let customTarget;
@@ -79,7 +80,7 @@ async function loadArtwork() {
       rectangle: "Using the full image. Choose Remove solid background for a shaped cut.",
       background: "Removing the background from the edges inward.",
     }[result.mode];
-    byId("outline-note").textContent = result.discarded ? "Using the largest connected shape." : note;
+    byId("outline-note").textContent = result.outlines.length > 1 ? "Joining separated artwork into one sticker." : note;
     scheduleDesign(0);
   } catch (error) {
     if (controller.signal.aborted) return;
@@ -89,7 +90,7 @@ async function loadArtwork() {
 }
 
 function getSettings() {
-  const settings = {loop: loop.checked};
+  const settings = {loop: loop.checked, color: byId("sticker-color").value};
   for (const name of dimensions) {
     const input = byId(name);
     const value = input.valueAsNumber;
@@ -101,18 +102,6 @@ function getSettings() {
       }
       settings[name] = value;
     }
-  }
-  if (artwork && loop.checked) {
-    const width = settings.width;
-    const [maxX, maxY] = artwork.outline.reduce(
-      ([x, y], [nextX, nextY]) => [Math.max(x, nextX), Math.max(y, nextY)], [0, 0]
-    );
-    const height = width * maxY / maxX;
-    const targets = {
-      top: [0.5, -1], right: [2, 0.5], bottom: [0.5, 2], left: [-1, 0.5], custom: customTarget,
-    };
-    const [x, y] = targets[position.value];
-    settings.target = {x: x * width, y: y * height};
   }
   return settings;
 }
@@ -127,7 +116,20 @@ function scheduleDesign(delay = 65) {
 function updateDesign() {
   try {
     const settings = getSettings();
-    const result = design(artwork.outline, settings);
+    const width = settings.width;
+    const border = settings["sticker-border"];
+    if (stickerCache?.artwork !== artwork || stickerCache.width !== width || stickerCache.border !== border) {
+      stickerCache = {artwork, width, border, sticker: designSticker(artwork, width, border)};
+    }
+    const {sticker} = stickerCache;
+    if (settings.loop) {
+      const targets = {
+        top: [0.5, -1], right: [2, 0.5], bottom: [0.5, 2], left: [-1, 0.5], custom: customTarget,
+      };
+      const [x, y] = targets[position.value];
+      settings.target = {x: x * sticker.width, y: y * sticker.height};
+    }
+    const result = design(sticker, settings);
     ready = {result, settings, artwork, name: source.name};
     render(result);
     refreshExports();
@@ -154,10 +156,13 @@ function render(result) {
   // Keep the camera stable while the tab moves around the outline.
   const margin = Math.max(edge, -x1, -y1, x2 - width, y2 - height) + padding;
   if (!drag) svg.setAttribute("viewBox", [-margin, -margin, width + margin * 2, height + margin * 2].join(" "));
-  byId("sticker-image").setAttribute("href", artwork.url);
-  byId("sticker-image").setAttribute("width", width);
-  byId("sticker-image").setAttribute("height", height);
-  byId("sticker-outline").setAttribute("d", sticker);
+  const image = byId("sticker-image");
+  image.setAttribute("href", artwork.url);
+  for (const [name, value] of Object.entries(sticker.artworkBox)) image.setAttribute(name, value);
+  byId("sticker-clip-shape").setAttribute("d", sticker.path);
+  const stickerOutline = byId("sticker-outline");
+  stickerOutline.setAttribute("d", sticker.path);
+  stickerOutline.setAttribute("fill", ready.settings.color);
   byId("backing-shape").setAttribute("d", backing);
   svg.removeAttribute("hidden");
   byId("empty").hidden = true;
@@ -242,11 +247,12 @@ function stickerSvg(project) {
   const padding = 1;
   const outerWidth = width + padding * 2;
   const outerHeight = height + padding * 2;
+  const image = stickerImage(project.artwork, sticker, project.settings.color);
   const svgDocument = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${outerWidth}mm" height="${outerHeight}mm" viewBox="${-padding} ${-padding} ${outerWidth} ${outerHeight}">
   <title>Sticker print and cut</title>
-  <image id="Artwork" x="0" y="0" width="${width}" height="${height}" preserveAspectRatio="none" xlink:href="${project.artwork.url}"/>
-  <path id="CutLine" d="${sticker}" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+  <image id="Artwork" x="0" y="0" width="${width}" height="${height}" preserveAspectRatio="none" xlink:href="${image}"/>
+  <path id="CutLine" d="${sticker.path}" fill="none" stroke="#ff0000" stroke-width="0.1"/>
 </svg>`;
   return new Blob([svgDocument], {type: "image/svg+xml"});
 }
@@ -264,9 +270,8 @@ async function exportFile(kind) {
     } else if (format.value === "svg") {
       download(stickerSvg(project), stem + "-sticker.svg");
     } else {
-      const silhouetteSizing = format.value === "png-72";
-      const blob = await printPng(project.artwork, project.result, silhouetteSizing ? 72 : undefined);
-      download(blob, stem + (silhouetteSizing ? "-sticker-72dpi.png" : "-sticker.png"));
+      const blob = await printPng(project.artwork, project.result.sticker, project.settings.color);
+      download(blob, stem + "-sticker-72dpi.png");
     }
   } catch (error) {
     status.textContent = error.message;
@@ -309,6 +314,7 @@ byId("tolerance").addEventListener("input", (event) => {
   scheduleArtwork();
 });
 for (const name of dimensions) byId(name).addEventListener("input", () => scheduleDesign());
+byId("sticker-color").addEventListener("input", () => scheduleDesign());
 position.addEventListener("change", () => {
   customTarget = undefined;
   scheduleDesign(0);

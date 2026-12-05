@@ -23,15 +23,15 @@ Open `http://localhost:3000`. Run `npm run build` to generate the deployable sit
 
 ## Make a keychain
 
-1. Upload a PNG, JPEG or WebP image. Automatic mode uses transparency when available and otherwise cuts around the full image. For a flat background, try **Remove solid background** and adjust its tolerance. Outline extraction keeps the largest connected shape and cuts its outer perimeter.
-2. Set sticker width, backing thickness and border. Drag the loop around the preview or pick an edge. Set the hole diameter and wall width or turn the loop off.
+1. Upload a PNG, JPEG or WebP image. Automatic mode uses transparency when available and otherwise cuts around the full image. For a flat background, try **Remove solid background** and adjust its tolerance.
+2. Set the sticker border width and colour. The border widens each artwork region and adds short bridges where needed to make one outer cut. Sticker width measures the finished cut, including its border. Set the backing thickness and border separately. Drag the loop around the preview or pick an edge.
 3. Download one sticker file and one 3MF. Open the 3MF in your slicer and print the backing flat. Cut and apply the sticker to the smooth face before adding the resin by hand.
 
 ### Silhouette Studio
 
 - **Designer Edition or higher:** Open the SVG to load the embedded artwork and pre-drawn outer cut path. In **Send**, enable cutting for the red path and turn cutting off for the artwork. Set the cut path line thickness to 0 pt for printing.
 - **Basic Edition with PNG Auto Trace:** Select PNG in the app, then enable PNG Auto Trace in Studio’s Import preferences. Open the exported transparent PNG and check that Studio created an outer cut line. A Studio version without PNG Auto Trace needs the SVG workflow or a manual trace.
-- **PNG import size:** Try **PNG · Silhouette sizing (72 DPI)** if Studio enlarges the PNG on import. It uses fewer pixels so an importer that assumes 72 DPI opens the cut line close to the selected size. For sharper printing, export the high-resolution PNG, measure the cut line in Studio, then scale the artwork and cut line together by the desired width divided by the imported cut line width.
+- **PNG import size:** The PNG export targets 72 DPI so an importer that assumes 72 DPI opens the cut line close to the selected size. The SVG export embeds artwork at a higher resolution and includes the exact cut path.
 - **Print & Cut:** Enable registration marks in the Studio document. Confirm the sticker width matches the preview, since import scaling can vary, and print at 100%.
 
 The SVG and 3MF use millimetres. The optional PNG also records its intended physical size in its resolution metadata.
