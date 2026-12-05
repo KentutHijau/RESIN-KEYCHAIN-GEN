@@ -101,9 +101,9 @@ export async function extractArtwork(blob, mode, tolerance) {
   const ratio = Math.min(1, 1800 / Math.max(image.width, image.height));
   const width = Math.round(image.width * ratio);
   const height = Math.round(image.height * ratio);
-  if (image.width * image.height > 24_000_000 || width < 3 || height < 3) {
+  if (width < 3 || height < 3) {
     image.close();
-    throw new Error("Use an image under 24 megapixels and at least 3 pixels wide and high after resizing.");
+    throw new Error("This image is too narrow or short to trace. Crop it to a less extreme aspect ratio.");
   }
   const source = canvasAt(width, height);
   const ctx = source.getContext("2d", {willReadFrequently: true});
