@@ -15,8 +15,12 @@ function fromClipper(points) {
 }
 
 function offset(path, distance, endType) {
+  return offsetPaths([path], distance, endType);
+}
+
+function offsetPaths(paths, distance, endType) {
   const offsetter = new ClipperOffset(2, 0.02 * UNITS);
-  offsetter.AddPath(path, JoinType.jtRound, endType);
+  offsetter.AddPaths(paths, JoinType.jtRound, endType);
   const result = [];
   offsetter.Execute(result, distance * UNITS);
   return result;
@@ -35,6 +39,17 @@ function outerPath(paths) {
   const outer = paths.filter(Clipper.Orientation);
   if (outer.length !== 1) throw new Error("The backing must be one connected piece.");
   return outer[0];
+}
+
+function groupPolygons(paths) {
+  const outer = paths.filter(Clipper.Orientation).sort((a, b) => Clipper.Area(a) - Clipper.Area(b));
+  const groups = outer.map((path) => [path]);
+  for (const hole of paths.filter((path) => !Clipper.Orientation(path))) {
+    const group = groups.find(([path]) => Clipper.PointInPolygon(hole[0], path) !== 0);
+    if (!group) throw new Error("Could not trace the rim around this outline. Try a different rim width.");
+    group.push(hole);
+  }
+  return groups.map((group) => group.map(fromClipper));
 }
 
 function circle(center, radius) {
@@ -172,24 +187,9 @@ export function design(sticker, settings) {
   const hole = settings.hole / 2;
   const solid = toClipper(sticker.ring);
   const {height} = sticker;
-  const expand = (ring, distance) => distance
-    ? outerPath(offset(ring, distance, EndType.etClosedPolygon))
-    : ring;
   const rim = settings.rim;
-  let base;
-  let rimRings = [];
-  let backingBorder = border;
-  if (rim) {
-    const inner = expand(solid, rim.clearance);
-    const outer = expand(inner, rim.width);
-    // Keep a small ledge outside the rim so it sits fully on the backing.
-    const ledge = Math.max(0.1, border - rim.clearance - rim.width);
-    backingBorder = rim.clearance + rim.width + ledge;
-    base = expand(outer, ledge);
-    rimRings = [outer, inner].map(fromClipper);
-  } else {
-    base = expand(solid, border);
-  }
+  const backingBorder = rim ? Math.max(border, rim.width + rim.clearance) : border;
+  const base = backingBorder ? outerPath(offset(solid, backingBorder, EndType.etClosedPolygon)) : solid;
   let rings = [base];
   let center = null;
   if (loop) {
@@ -204,11 +204,24 @@ export function design(sticker, settings) {
     rings = [outer, ...inner];
   }
   const meshRings = rings.map(fromClipper);
+  let raised = null;
+  if (rim) {
+    // Erode the finished backing. This insets the outer boundary and expands
+    // the through-hole into the seat, leaving a raised collar around the hole.
+    const seat = offsetPaths(rings, -rim.width, EndType.etClosedPolygon);
+    const top = [...rings, ...seat.map((path) => path.slice().reverse())];
+    raised = {
+      height: rim.height,
+      seat: groupPolygons(seat),
+      top: groupPolygons(top),
+      path: pathData(top.map(fromClipper)),
+    };
+  }
   return {
     sticker,
     backing: pathData(meshRings),
     rings: meshRings,
-    rim: rim ? {height: rim.height, rings: rimRings, path: pathData(rimRings)} : null,
+    rim: raised,
     backingBorder,
     center,
     width,
@@ -280,17 +293,17 @@ export function backingFile(result) {
   }
 
   cap(rings, 0, false);
-  walls(rings, 0, baseTop);
   if (result.rim) {
-    const [outer, inner] = result.rim.rings.map(prepare);
     const rimTop = baseTop + Math.round(result.rim.height * UNITS);
-    const raisedRings = [outer, inner.slice().reverse()];
-    // The seat and the outside ledge share a height but meet opposite rim walls.
-    cap([inner], baseTop);
-    cap([...rings, outer.slice().reverse()], baseTop);
-    walls(raisedRings, baseTop, rimTop);
-    cap(raisedRings, rimTop);
+    walls(rings, 0, rimTop);
+    for (const seat of result.rim.seat) {
+      const prepared = seat.map(prepare);
+      cap(prepared, baseTop);
+      walls(prepared.map((ring) => ring.slice().reverse()), baseTop, rimTop);
+    }
+    for (const top of result.rim.top) cap(top.map(prepare), rimTop);
   } else {
+    walls(rings, 0, baseTop);
     cap(rings, baseTop);
   }
 
