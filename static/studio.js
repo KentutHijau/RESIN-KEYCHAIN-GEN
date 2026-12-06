@@ -14,7 +14,7 @@ const zone = byId("upload-zone");
 const status = byId("status");
 const backingButton = byId("download-backing");
 const stickerButton = byId("download-sticker");
-const dimensions = ["width", "thickness", "border", "sticker-border", "hole", "wall", "rim-height", "rim-width", "rim-clearance"];
+const dimensions = ["width", "thickness", "border", "sticker-border", "hole", "wall", "rim-height", "rim-width"];
 const formatMm = new Intl.NumberFormat(undefined, {maximumFractionDigits: 1});
 
 let source;
@@ -108,7 +108,6 @@ function getSettings() {
     settings.rim = {
       height: settings["rim-height"],
       width: settings["rim-width"],
-      clearance: settings["rim-clearance"],
     };
   }
   return settings;

@@ -5,6 +5,7 @@ import {strToU8, zipSync} from "fflate";
 
 const {Clipper, ClipperOffset, ClipType, EndType, JoinType, PolyFillType, PolyType} = ClipperLib;
 const UNITS = 1000;
+const MINIMUM_STICKER_CLEARANCE = 0.25;
 
 function toClipper(points) {
   return points.map(([x, y]) => ({X: Math.round(x * UNITS), Y: Math.round(y * UNITS)}));
@@ -188,7 +189,7 @@ export function design(sticker, settings) {
   const solid = toClipper(sticker.ring);
   const {height} = sticker;
   const rim = settings.rim;
-  const backingBorder = rim ? Math.max(border, rim.width + rim.clearance) : border;
+  const backingBorder = rim ? Math.max(border, rim.width + MINIMUM_STICKER_CLEARANCE) : border;
   const base = backingBorder ? outerPath(offset(solid, backingBorder, EndType.etClosedPolygon)) : solid;
   let rings = [base];
   let center = null;

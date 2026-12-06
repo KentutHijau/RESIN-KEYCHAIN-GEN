@@ -27,7 +27,7 @@ Open `http://localhost:3000`. Run `npm run build` to generate the deployable sit
 2. Set the sticker border width and colour. The border widens each artwork region and adds short bridges where needed to make one outer cut. Sticker width measures the finished cut, including its border. Set the backing thickness and border separately. Drag the loop around the preview or pick an edge.
 3. Download one sticker file and one 3MF. Open the 3MF in your slicer and print the backing flat. Cut and apply the sticker to the smooth face before adding the resin by hand.
 
-**Resin rim** is on by default. It raises the outer edge of the whole backing, including the keyring tab, and adds a raised collar around the through-hole. The default rim is **0.4 mm high** and **1.0 mm wide**, with a minimum adjustable width of **0.4 mm**. The app widens the backing border when needed to leave the selected minimum clearance between the sticker and the rim. The default backing thickness is **1.0 mm** to the sticker seat, for a total height of **1.4 mm** with the default rim.
+**Resin rim** is on by default. It raises the outer edge of the whole backing, including the keyring tab, and adds a raised collar around the through-hole. The default rim is **0.4 mm high** and **0.4 mm wide**. Increase **Backing border** for more room around the sticker. The app widens the backing border when needed to leave at least **0.25 mm** per side between the sticker and the rim. The default backing thickness is **1.0 mm** to the sticker seat, for a total height of **1.4 mm** with the default rim.
 
 ### Silhouette Studio
 
